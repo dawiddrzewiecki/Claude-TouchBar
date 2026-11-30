@@ -15,10 +15,14 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
     private var preferredWidth: NSLayoutConstraint?
     private var maxWidth: NSLayoutConstraint?
 
-    /// Space the system gives a modal bar: ~1000 pt full width, ~750 pt next to the collapsed Control Strip.
-    private var targetWidth: CGFloat { showControlStrip ? 750 : 1000 }
+    /// Space the system gives a modal bar: ~1000 pt full width, ~680 pt next to the collapsed Control Strip
+    /// (measured on a 15" MacBook Pro: the bar starts 87 pt into a window that ends ~774 pt in, at the Control Strip).
+    private var targetWidth: CGFloat { showControlStrip ? 680 : 1000 }
 
     private func applyWidth() {
+        // A principal item is centered on the whole Touch Bar, which pushes a narrower bar under the
+        // Control Strip and leaves a gap on the left; left-align it instead when the strip is shown.
+        touchBar.principalItemIdentifier = showControlStrip ? nil : Self.barItemID
         preferredWidth?.constant = targetWidth
         maxWidth?.constant = targetWidth
         barView.needsLayout = true

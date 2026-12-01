@@ -8,6 +8,7 @@ final class BarView: NSView {
     var isInteractive = true
     var adaptWidth: CGFloat?
     var showsPageArrows = true { didSet { edges.isHidden = !showsPageArrows; needsLayout = true } }
+    var exitsToSystemBar = false
     private var animatesLayout = false
 
     func setBarLayout(_ layout: BarLayout, animated: Bool) {
@@ -760,6 +761,7 @@ final class BarView: NSView {
         active = turning ? nil : target(at: p)
         startPoint = p
         swiped = false
+        dragTravel = 0
         velocity = 0
         lastMove = (p.x, CACurrentMediaTime())
         setPressed(active, true)
@@ -794,8 +796,17 @@ final class BarView: NSView {
         }
         lastMove = (p.x, now)
         let direction: CGFloat = dx < 0 ? 1 : -1
-        setPage(offset: preparePeek(direction) ? dx : 14 * tanh(dx / 70))
+        dragTravel = dx
+        if preparePeek(direction) {
+            setPage(offset: dx)
+        } else if direction > 0 && exitsToSystemBar {
+            setPage(offset: 60 * tanh(dx / 160))
+        } else {
+            setPage(offset: 14 * tanh(dx / 70))
+        }
     }
+
+    private var dragTravel: CGFloat = 0
 
     private func finishDrag() {
         dragging = false
@@ -804,9 +815,44 @@ final class BarView: NSView {
         let far = abs(pageOffset) > main.bounds.width * 0.3
         if peek.contents != nil && peekDirection == direction && (far || flick) {
             turnPage(direction)
+        } else if peek.contents == nil && direction > 0 && exitsToSystemBar && (dragTravel < -90 || flick) {
+            exitToSystemBar()
         } else {
             settlePage()
         }
+    }
+
+    private func exitToSystemBar() {
+        setArrowsSuppressed(true)
+        turning = true
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            guard let self else { return }
+            self.turning = false
+            self.onAction?(.showSystemBar)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                guard let self else { return }
+                self.resetPage()
+                CALayer.still { self.main.opacity = 1 }
+            }
+        }
+        let slide = CABasicAnimation(keyPath: "transform.translation.x")
+        slide.fromValue = pageOffset
+        slide.toValue = -main.bounds.width * 0.35
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0
+        for a in [slide, fade] {
+            a.duration = 0.2
+            a.timingFunction = Theme.easeOut
+        }
+        main.add(slide, forKey: "page")
+        main.add(fade, forKey: "exit")
+        CALayer.still {
+            main.opacity = 0
+            main.setAffineTransform(CGAffineTransform(translationX: -main.bounds.width * 0.35, y: 0))
+        }
+        CATransaction.commit()
     }
 
     private func ended(at p: CGPoint?) {

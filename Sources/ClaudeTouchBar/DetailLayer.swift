@@ -10,6 +10,7 @@ enum BarAction: Equatable {
     case closeDetail
     case nextSession
     case previousSession
+    case showSystemBar
     case respond(RequestResponse)
 }
 

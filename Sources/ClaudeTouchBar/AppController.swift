@@ -25,6 +25,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         presenter.onTrayTap = { [weak self] in self?.toggleTouchBar() }
 
         if presenter.isAvailable {
+            presenter.barView.exitsToSystemBar = true
             presenter.install()
             presenter.present()
         } else {
@@ -155,6 +156,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if settings.demoMode { mock.cycleSession(-1) } else { monitor.cycleSession(-1) }
         case .respond(let response):
             if settings.demoMode { mock.respond(response) } else { monitor.respond(response) }
+        case .showSystemBar:
+            presenter.minimize()
         case .showDetail, .closeDetail:
             break
         }

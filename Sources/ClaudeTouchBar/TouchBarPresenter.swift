@@ -10,6 +10,18 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
     private let touchBar = NSTouchBar()
     private var trayItem: NSCustomTouchBarItem?
     private(set) var isPresented = false
+    var showControlStrip = false { didSet { applyWidth() } }
+    private var preferredWidth: NSLayoutConstraint?
+    private var maxWidth: NSLayoutConstraint?
+
+    private var targetWidth: CGFloat { showControlStrip ? 750 : 1000 }
+
+    private func applyWidth() {
+        touchBar.principalItemIdentifier = showControlStrip ? nil : Self.barItemID
+        preferredWidth?.constant = targetWidth
+        maxWidth?.constant = targetWidth
+        barView.needsLayout = true
+    }
     var onTrayTap: (() -> Void)?
 
     private typealias SetPresence = @convention(c) (NSString, ObjCBool) -> Void
@@ -60,8 +72,16 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
 
     func present() {
         guard isAvailable, let (sel, fn) = classMethod(NSTouchBar.self, "presentSystemModalTouchBar:placement:systemTrayItemIdentifier:", as: PresentFn.self) else { return }
-        fn(NSTouchBar.self, sel, touchBar, 1, Self.trayItemID.rawValue as NSString)
+        fn(NSTouchBar.self, sel, touchBar, showControlStrip ? 0 : 1, Self.trayItemID.rawValue as NSString)
         isPresented = true
+    }
+
+    func refreshPlacement() {
+        guard isAvailable, isPresented else { return }
+        if let (sel, fn) = classMethod(NSTouchBar.self, "dismissSystemModalTouchBar:", as: TouchBarFn.self) {
+            fn(NSTouchBar.self, sel, touchBar)
+        }
+        present()
     }
 
     func minimize() {
@@ -88,9 +108,13 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
         guard identifier == Self.barItemID else { return nil }
         let item = NSCustomTouchBarItem(identifier: identifier)
         barView.translatesAutoresizingMaskIntoConstraints = false
-        let preferred = barView.widthAnchor.constraint(equalToConstant: 1000)
+        let preferred = barView.widthAnchor.constraint(equalToConstant: targetWidth)
         preferred.priority = .defaultLow
-        NSLayoutConstraint.activate([preferred, barView.widthAnchor.constraint(greaterThanOrEqualToConstant: 480)])
+        let maximum = barView.widthAnchor.constraint(lessThanOrEqualToConstant: targetWidth)
+        maximum.priority = .defaultHigh
+        preferredWidth = preferred
+        maxWidth = maximum
+        NSLayoutConstraint.activate([preferred, maximum, barView.widthAnchor.constraint(greaterThanOrEqualToConstant: 480)])
         item.view = barView
         return item
     }

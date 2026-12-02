@@ -123,11 +123,13 @@ Start from a preset in the editor, or switch layouts straight from the menu bar 
 
 ## Install
 
-**Requirements:** macOS 13 or later, [Claude Code](https://docs.anthropic.com/en/docs/claude-code), and a MacBook Pro with a Touch Bar. Other Macs get the on-screen preview.
+**Requirements:** macOS 10.15 Catalina or later (Monterey, Big Sur and Catalina included), [Claude Code](https://docs.anthropic.com/en/docs/claude-code), and a MacBook Pro with a Touch Bar. Other Macs get the on-screen preview.
 
 ### Download
 
-1. Get `Claude Touch Bar.zip` from the [latest release](../../releases/latest) and move the app to `/Applications`.
+1. Get the zip for your Mac from the [latest release](../../releases/latest) and move the app to `/Applications`:
+   - `Claude-Touch-Bar-AppleSilicon.zip` for Macs with an Apple chip ( menu → About This Mac shows **Chip: Apple M1/M2**)
+   - `Claude-Touch-Bar-Intel.zip` for Macs with an Intel processor (all Touch Bar MacBook Pros from 2016–2019, most from 2020)
 2. The app is ad-hoc signed, not notarized, so on first launch clear the quarantine flag:
    ```bash
    xattr -dr com.apple.quarantine "/Applications/Claude Touch Bar.app"
@@ -136,7 +138,7 @@ Start from a preset in the editor, or switch layouts straight from the menu bar 
 
 ### Build from source
 
-Only the Xcode Command Line Tools are needed (Swift 5.10 or later), not Xcode:
+Only the Xcode Command Line Tools are needed (Swift 5.7 or later — e.g. CLT 14 on Monterey), not Xcode. If `swift build` fails with older or partial Command Line Tools, the script falls back to plain `swiftc`. On Big Sur / Catalina, where the newest available Swift is older than 5.7, build on a newer Mac and copy the app over. The script checks that the binaries run on macOS 10.15 (Intel) / 11 (Apple silicon) and stops if they don't. `ARCHS=x86_64` or `UNIVERSAL=1` builds for other chips when the toolchain supports it, and `--zip` writes the release zip:
 
 ```bash
 git clone https://github.com/<you>/claude-touchbar.git && cd claude-touchbar

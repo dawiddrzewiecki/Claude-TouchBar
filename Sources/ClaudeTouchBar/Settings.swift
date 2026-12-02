@@ -9,8 +9,8 @@ final class Settings {
         d.register(defaults: [
             "limitHours": 5.0,
             "demoMode": false,
-            "autoPresent": true,
-            "presentOnRequest": true,
+            "autoPresent": false,
+            "presentOnRequest": false,
             "hideWhenOffline": true,
             "answerKeys": true,
         ])

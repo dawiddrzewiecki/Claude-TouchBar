@@ -160,11 +160,11 @@ Everything else is in the menu bar item:
 
 - **Customize Touch Bar…** and **Layout:** the editor, and quick access to presets.
 - **Usage Window:** 3h / 5h / 10h / custom. Nothing is hard-coded to 5 hours.
-- **Behavior:** show the bar when Claude starts working, show it when Claude needs you, answer from the Touch Bar, fold it away when Claude isn't running, launch at login.
+- **Behavior:** show the bar when Claude starts working, show it when Claude needs you (both off by default), answer from the Touch Bar, fold it away when Claude isn't running, launch at login.
 - **Demo Mode:** a scripted session, always tagged `DEMO`.
 - **Show On-Screen Preview:** a floating 1:1 copy of the bar.
 
-The system ✕ on the Touch Bar collapses the bar into a ✳ button in the Control Strip. Tap the button to bring it back.
+The bar opens from the ✳ button in the Control Strip and takes the full width of the Touch Bar. The Control Center button at its right edge collapses it back to the system Touch Bar, where the ✳ button stays.
 
 ## How it works
 

@@ -27,7 +27,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if presenter.isAvailable {
             presenter.barView.exitsToSystemBar = true
             presenter.install()
-            presenter.present()
         } else {
             showPreview(true)
         }

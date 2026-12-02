@@ -45,7 +45,8 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
 
     func install() {
         guard isAvailable else { return }
-        showsCloseBox?(true)
+        // The system close box dismisses the modal and leaves the tray slot empty; the exit button replaces it.
+        showsCloseBox?(false)
         let item = NSCustomTouchBarItem(identifier: Self.trayItemID)
         trayView.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([trayView.widthAnchor.constraint(equalToConstant: 38)])
@@ -62,12 +63,14 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
         guard isAvailable, let (sel, fn) = classMethod(NSTouchBar.self, "presentSystemModalTouchBar:placement:systemTrayItemIdentifier:", as: PresentFn.self) else { return }
         fn(NSTouchBar.self, sel, touchBar, 1, Self.trayItemID.rawValue as NSString)
         isPresented = true
+        setPresence?(Self.trayItemID.rawValue as NSString, true)
     }
 
     func minimize() {
         guard isAvailable, let (sel, fn) = classMethod(NSTouchBar.self, "minimizeSystemModalTouchBar:", as: TouchBarFn.self) else { return }
         fn(NSTouchBar.self, sel, touchBar)
         isPresented = false
+        setPresence?(Self.trayItemID.rawValue as NSString, true)
     }
 
     var isVisible: Bool { isPresented && touchBar.isVisible }
@@ -86,14 +89,33 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
 
     func touchBar(_ touchBar: NSTouchBar, makeItemForIdentifier identifier: NSTouchBarItem.Identifier) -> NSTouchBarItem? {
         guard identifier == Self.barItemID else { return nil }
-        let item = NSCustomTouchBarItem(identifier: identifier)
-        barView.translatesAutoresizingMaskIntoConstraints = false
-        let preferred = barView.widthAnchor.constraint(equalToConstant: 1000)
+        // Kept inside the bar's item: a separate item is dropped by the Touch Bar when the bar overflows.
+        let image = NSImage(systemSymbolName: "switch.2", accessibilityDescription: "Show system Touch Bar") ?? NSImage()
+        let button = NSButton(image: image, target: self, action: #selector(exitTapped))
+        let container = NSView()
+        for view in [barView, button] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+        }
+        let preferred = container.widthAnchor.constraint(equalToConstant: 1000)
         preferred.priority = .defaultLow
-        NSLayoutConstraint.activate([preferred, barView.widthAnchor.constraint(greaterThanOrEqualToConstant: 480)])
-        item.view = barView
+        NSLayoutConstraint.activate([
+            preferred,
+            barView.widthAnchor.constraint(greaterThanOrEqualToConstant: 480),
+            barView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            barView.topAnchor.constraint(equalTo: container.topAnchor),
+            barView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            button.leadingAnchor.constraint(equalTo: barView.trailingAnchor, constant: 6),
+            button.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            button.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            button.widthAnchor.constraint(equalToConstant: 44),
+        ])
+        let item = NSCustomTouchBarItem(identifier: identifier)
+        item.view = container
         return item
     }
+
+    @objc private func exitTapped() { minimize() }
 
     static func hasTouchBarHardware() -> Bool {
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL]

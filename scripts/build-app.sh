@@ -1,12 +1,4 @@
 #!/bin/bash
-# Builds "Claude Touch Bar.app".
-#   scripts/build-app.sh             build for this Mac
-#   scripts/build-app.sh --install   build and copy to /Applications
-#   UNIVERSAL=1 scripts/build-app.sh build arm64 + x86_64 (needs an SDK with both slices)
-#
-# Runs on macOS 10.15 Catalina and later. If SwiftPM can't run (common with older or
-# partially installed Command Line Tools, e.g. "unable to lookup item 'PlatformPath'"),
-# it falls back to calling swiftc directly.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,13 +6,13 @@ MIN_MACOS="10.15"
 OUT="build/obj"
 APP="build/Claude Touch Bar.app"
 
-if [ "${UNIVERSAL:-0}" = "1" ]; then ARCHS="arm64 x86_64"; else ARCHS="$(uname -m)"; fi
+if [ "${UNIVERSAL:-0}" = "1" ]; then ARCHS="arm64 x86_64"; else ARCHS="${ARCHS:-$(uname -m)}"; fi
 
 build_with_swiftpm() {
   local arch_flags=()
-  for a in $ARCHS; do arch_flags+=(--arch "$a"); done
-  # --arch is only accepted for multi-arch builds by newer SwiftPM; skip it for native builds.
-  [ "${UNIVERSAL:-0}" = "1" ] || arch_flags=()
+  if [ "$ARCHS" != "$(uname -m)" ]; then
+    for a in $ARCHS; do arch_flags+=(--arch "$a"); done
+  fi
   swift build -c release --product ClaudeTouchBar "${arch_flags[@]+"${arch_flags[@]}"}" &&
   swift build -c release --product cctb "${arch_flags[@]+"${arch_flags[@]}"}" &&
   BIN=$(swift build -c release --show-bin-path "${arch_flags[@]+"${arch_flags[@]}"}") &&
@@ -48,12 +40,34 @@ build_with_swiftc() {
   lipo -create "${slices_cli[@]}" -output "$OUT/cctb"
 }
 
+version_number() { echo "$1" | awk -F. '{ print $1 * 10000 + $2 * 100 + $3 }'; }
+
+expected_minos() { if [ "$1" = "arm64" ]; then echo "11.0"; else echo "$MIN_MACOS"; fi; }
+
+check_minos() {
+  local ok=0 bin a want got
+  for bin in "$OUT/ClaudeTouchBar" "$OUT/cctb"; do
+    for a in $(lipo -archs "$bin"); do
+      want=$(expected_minos "$a")
+      got=$(vtool -arch "$a" -show-build "$bin" 2>/dev/null | awk '/minos/ { print $2; exit }')
+      [ -n "$got" ] || continue
+      if [ "$(version_number "$got")" -gt "$(version_number "$want")" ]; then
+        echo "$(basename "$bin") ($a) requires macOS $got, expected $want"
+        ok=1
+      fi
+    done
+  done
+  return $ok
+}
+
 rm -rf "$OUT"; mkdir -p "$OUT"
-if [ "${USE_SWIFTC:-0}" != "1" ] && build_with_swiftpm; then
+if [ "${USE_SWIFTC:-0}" != "1" ] && build_with_swiftpm && check_minos; then
   echo "Built with SwiftPM"
 else
-  echo "SwiftPM unavailable or failed — building with swiftc"
+  echo "Building with swiftc"
+  rm -rf "$OUT"; mkdir -p "$OUT"
   build_with_swiftc
+  check_minos || { echo "error: the build does not run on macOS $MIN_MACOS" >&2; exit 1; }
 fi
 
 rm -rf "$APP"
@@ -64,11 +78,26 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 codesign --force --sign - "$APP/Contents/Helpers/cctb"
 codesign --force --sign - "$APP"
-echo "Built $APP ($(lipo -archs "$APP/Contents/MacOS/ClaudeTouchBar"), macOS $MIN_MACOS+)"
-if [ "${1:-}" = "--install" ]; then
-  pkill -x ClaudeTouchBar || true
-  rm -rf "/Applications/Claude Touch Bar.app"
-  cp -R "$APP" /Applications/
-  open "/Applications/Claude Touch Bar.app"
-  echo "Installed to /Applications"
-fi
+ARCHS_BUILT=$(lipo -archs "$APP/Contents/MacOS/ClaudeTouchBar")
+echo "Built $APP ($ARCHS_BUILT, macOS $MIN_MACOS+)"
+
+case "${1:-}" in
+  --install)
+    pkill -x ClaudeTouchBar || true
+    rm -rf "/Applications/Claude Touch Bar.app"
+    cp -R "$APP" /Applications/
+    open "/Applications/Claude Touch Bar.app"
+    echo "Installed to /Applications"
+    ;;
+  --zip)
+    case "$ARCHS_BUILT" in
+      arm64) FLAVOR="AppleSilicon" ;;
+      x86_64) FLAVOR="Intel" ;;
+      *) FLAVOR="Universal" ;;
+    esac
+    ZIP="build/Claude-Touch-Bar-$FLAVOR.zip"
+    rm -f "$ZIP"
+    ditto -c -k --keepParent "$APP" "$ZIP"
+    echo "Zipped $ZIP"
+    ;;
+esac

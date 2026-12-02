@@ -380,7 +380,13 @@ final class TopicReader {
         defer { try? handle.close() }
         let start = size - entry.offset > Self.maxRead ? size - Self.maxRead : entry.offset
         try? handle.seek(toOffset: start)
-        guard case let data = handle.readData(ofLength: Int(size - start)), !data.isEmpty,
+        let data: Data?
+        if #available(macOS 10.15.4, *) {
+            data = try? handle.read(upToCount: Int(size - start))
+        } else {
+            data = handle.readData(ofLength: Int(size - start))
+        }
+        guard let data, !data.isEmpty,
               let lastNewline = data.lastIndex(of: UInt8(ascii: "\n")) else { return entry.title }
         let complete = data[data.startIndex...lastNewline]
         for marker in Self.markers {

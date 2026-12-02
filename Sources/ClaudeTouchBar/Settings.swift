@@ -63,7 +63,6 @@ final class Settings {
         set { d.set(newValue, forKey: "answerKeys") }
     }
 
-    /// Keep the macOS Control Strip (brightness, volume, Siri…) visible next to the bar.
     var showControlStrip: Bool {
         get { d.bool(forKey: "showControlStrip") }
         set { d.set(newValue, forKey: "showControlStrip") }

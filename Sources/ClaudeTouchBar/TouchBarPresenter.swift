@@ -10,18 +10,13 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
     private let touchBar = NSTouchBar()
     private var trayItem: NSCustomTouchBarItem?
     private(set) var isPresented = false
-    /// When true the bar is shown next to the system Control Strip instead of covering the whole Touch Bar.
     var showControlStrip = false { didSet { applyWidth() } }
     private var preferredWidth: NSLayoutConstraint?
     private var maxWidth: NSLayoutConstraint?
 
-    /// Space the system gives a modal bar: ~1000 pt full width, ~750 pt next to the collapsed Control Strip (when left-aligned)
-    /// (measured on a 15" MacBook Pro: the bar starts 87 pt into a window that ends ~774 pt in, at the Control Strip).
     private var targetWidth: CGFloat { showControlStrip ? 750 : 1000 }
 
     private func applyWidth() {
-        // A principal item is centered on the whole Touch Bar, which pushes a narrower bar under the
-        // Control Strip and leaves a gap on the left; left-align it instead when the strip is shown.
         touchBar.principalItemIdentifier = showControlStrip ? nil : Self.barItemID
         preferredWidth?.constant = targetWidth
         maxWidth?.constant = targetWidth
@@ -77,12 +72,10 @@ final class TouchBarPresenter: NSObject, NSTouchBarDelegate {
 
     func present() {
         guard isAvailable, let (sel, fn) = classMethod(NSTouchBar.self, "presentSystemModalTouchBar:placement:systemTrayItemIdentifier:", as: PresentFn.self) else { return }
-        // placement 1 = full width (hides the Control Strip), 0 = leave the Control Strip visible.
         fn(NSTouchBar.self, sel, touchBar, showControlStrip ? 0 : 1, Self.trayItemID.rawValue as NSString)
         isPresented = true
     }
 
-    /// Re-presents the bar so a changed `showControlStrip` takes effect immediately.
     func refreshPlacement() {
         guard isAvailable, isPresented else { return }
         if let (sel, fn) = classMethod(NSTouchBar.self, "dismissSystemModalTouchBar:", as: TouchBarFn.self) {

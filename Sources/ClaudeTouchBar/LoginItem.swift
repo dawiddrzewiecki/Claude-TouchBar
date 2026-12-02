@@ -1,9 +1,6 @@
 import Foundation
 import ServiceManagement
 
-/// "Launch at Login" that works on every supported macOS.
-/// macOS 13+ uses SMAppService; older systems (Catalina – Monterey) fall back
-/// to a per-user LaunchAgent that opens the app bundle at login.
 enum LoginItem {
     private static let label = "com.claudetouchbar.app.login"
 
@@ -12,11 +9,13 @@ enum LoginItem {
             .appendingPathComponent("Library/LaunchAgents/\(label).plist")
     }
 
+    private static var hasLegacyAgent: Bool {
+        FileManager.default.fileExists(atPath: agentURL.path)
+    }
+
     static var isEnabled: Bool {
-        if #available(macOS 13.0, *) {
-            return SMAppService.mainApp.status == .enabled
-        }
-        return FileManager.default.fileExists(atPath: agentURL.path)
+        if #available(macOS 13.0, *), SMAppService.mainApp.status == .enabled { return true }
+        return hasLegacyAgent
     }
 
     static func toggle() throws {
@@ -26,6 +25,7 @@ enum LoginItem {
     static func enable() throws {
         if #available(macOS 13.0, *) {
             try SMAppService.mainApp.register()
+            try removeLegacyAgent()
             return
         }
         let plist: [String: Any] = [
@@ -40,12 +40,13 @@ enum LoginItem {
     }
 
     static func disable() throws {
-        if #available(macOS 13.0, *) {
+        try removeLegacyAgent()
+        if #available(macOS 13.0, *), SMAppService.mainApp.status == .enabled {
             try SMAppService.mainApp.unregister()
-            return
         }
-        if FileManager.default.fileExists(atPath: agentURL.path) {
-            try FileManager.default.removeItem(at: agentURL)
-        }
+    }
+
+    private static func removeLegacyAgent() throws {
+        if hasLegacyAgent { try FileManager.default.removeItem(at: agentURL) }
     }
 }

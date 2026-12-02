@@ -3,8 +3,6 @@ import Darwin
 import Foundation
 import notify
 
-// libproc is not exported by the Darwin module in older SDKs (macOS 12 and earlier),
-// so bind the symbol directly. It exists in libSystem on every supported macOS.
 @_silgen_name("proc_pidpath")
 private func cctbProcPidPath(_ pid: Int32, _ buffer: UnsafeMutableRawPointer?, _ size: UInt32) -> Int32
 

@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and attach to its release
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Build universal app
+        run: UNIVERSAL=1 scripts/build-app.sh --dmg --zip
+
+      - name: Check architectures
+        run: |
+          lipo -archs "build/Claude Touch Bar.app/Contents/MacOS/ClaudeTouchBar" | grep -q x86_64
+          lipo -archs "build/Claude Touch Bar.app/Contents/MacOS/ClaudeTouchBar" | grep -q arm64
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/Claude-Touch-Bar-Universal.dmg build/Claude-Touch-Bar-Universal.zip --clobber
+          else
+            gh release create "$TAG" build/Claude-Touch-Bar-Universal.dmg build/Claude-Touch-Bar-Universal.zip --title "$TAG" --generate-notes
+          fi

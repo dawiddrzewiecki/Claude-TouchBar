@@ -81,23 +81,37 @@ codesign --force --sign - "$APP"
 ARCHS_BUILT=$(lipo -archs "$APP/Contents/MacOS/ClaudeTouchBar")
 echo "Built $APP ($ARCHS_BUILT, macOS $MIN_MACOS+)"
 
-case "${1:-}" in
-  --install)
-    pkill -x ClaudeTouchBar || true
-    rm -rf "/Applications/Claude Touch Bar.app"
-    cp -R "$APP" /Applications/
-    open "/Applications/Claude Touch Bar.app"
-    echo "Installed to /Applications"
-    ;;
-  --zip)
-    case "$ARCHS_BUILT" in
-      arm64) FLAVOR="AppleSilicon" ;;
-      x86_64) FLAVOR="Intel" ;;
-      *) FLAVOR="Universal" ;;
-    esac
-    ZIP="build/Claude-Touch-Bar-$FLAVOR.zip"
-    rm -f "$ZIP"
-    ditto -c -k --keepParent "$APP" "$ZIP"
-    echo "Zipped $ZIP"
-    ;;
+case "$ARCHS_BUILT" in
+  arm64) FLAVOR="AppleSilicon" ;;
+  x86_64) FLAVOR="Intel" ;;
+  *) FLAVOR="Universal" ;;
 esac
+
+for arg in "$@"; do
+  case "$arg" in
+    --install)
+      pkill -x ClaudeTouchBar || true
+      rm -rf "/Applications/Claude Touch Bar.app"
+      cp -R "$APP" /Applications/
+      open "/Applications/Claude Touch Bar.app"
+      echo "Installed to /Applications"
+      ;;
+    --zip)
+      ZIP="build/Claude-Touch-Bar-$FLAVOR.zip"
+      rm -f "$ZIP"
+      ditto -c -k --keepParent "$APP" "$ZIP"
+      echo "Zipped $ZIP"
+      ;;
+    --dmg)
+      DMG="build/Claude-Touch-Bar-$FLAVOR.dmg"
+      STAGE="build/dmg"
+      rm -rf "$STAGE" "$DMG"
+      mkdir -p "$STAGE"
+      cp -R "$APP" "$STAGE/"
+      ln -s /Applications "$STAGE/Applications"
+      hdiutil create -volname "Claude Touch Bar" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+      rm -rf "$STAGE"
+      echo "Created $DMG"
+      ;;
+  esac
+done
